@@ -13,7 +13,7 @@ export const company = {
   // Pusty numer chowa przyciski "Zadzwoń".
   phone: '517 326 072',
   // Adres pokazany w kontakcie. Dokąd idą zapytania z formularza, ustawia się w Vercelu (MAIL_TO).
-  email: 'rafbud12@o2.pl',
+  email: 'rafbud13@o2.pl',
   street,
   city,
   name: 'Raf-Bud Rafał Chaciński',
