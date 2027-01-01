@@ -32,6 +32,7 @@ export async function POST(request: Request) {
   const job = text('job', 3000);
   const phone = text('phone', 40);
   const town = text('town', 100);
+  const region = text('region', 100);
   const address = text('address', 200);
   const noAddress = form.get('noAddress') === 'tak';
   if (!job || !town || phone.replace(/\D/g, '').length < 9 || (!address && !noAddress)) {
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
         job,
         '',
         `Telefon: ${phone}`,
-        `Miejscowość: ${town}`,
+        `Miejscowość: ${town}${region && ` (${region})`}`,
         `Adres: ${noAddress ? 'klient nie może teraz podać' : address}`,
         `Pliki: ${files.length || 'brak'}`,
       ].join('\n'),

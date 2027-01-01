@@ -162,7 +162,7 @@ export default function App() {
         <span>
           © {new Date().getFullYear()} {company.name}
         </span>
-        <span>Zdjęcia poglądowe</span>
+        <span>Zdjęcia poglądowe. Lista miejscowości: GeoNames.</span>
       </footer>
     </>
   );

@@ -1,6 +1,8 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { company } from '../data';
 import { ACCEPT, MAX_BYTES, MAX_FILES, shrink, size } from '../files';
+import { findAddresses, findPlaces, type Address, type Place } from '../places';
+import { Suggest } from './Suggest';
 
 const digits = company.phone.replace(/\D/g, '');
 
@@ -8,6 +10,7 @@ export function RequestForm() {
   const [job, setJob] = useState('');
   const [phone, setPhone] = useState('');
   const [town, setTown] = useState('');
+  const [place, setPlace] = useState<Place>();
   const [address, setAddress] = useState('');
   const [noAddress, setNoAddress] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
@@ -132,24 +135,57 @@ export function RequestForm() {
       </div>
 
       <div className="mt-5 grid gap-5 sm:grid-cols-2">
-        <label className="block font-semibold">
-          Miejscowość
-          <input name="town" required maxLength={100} autoComplete="address-level2" className="field font-normal" value={town} onChange={(e) => setTown(e.target.value)} placeholder="np. Kobyłka" />
-        </label>
-        <label className="block font-semibold">
-          Dokładny adres
-          <input
+        <div>
+          <label htmlFor="town" className="font-semibold">
+            Miejscowość
+          </label>
+          <Suggest<Place>
+            id="town"
+            name="town"
+            required
+            maxLength={100}
+            className="field"
+            placeholder="np. Kobyłka"
+            value={town}
+            onChange={(v) => {
+              setTown(v);
+              setPlace(undefined);
+            }}
+            search={(text) => findPlaces(text)}
+            onPick={(p) => {
+              setTown(p[0]);
+              setPlace(p);
+            }}
+            render={([name, region]) => (
+              <>
+                {name} <span className="text-[15px] text-muted">{region}</span>
+              </>
+            )}
+          />
+          {place && <input type="hidden" name="region" value={place[1]} />}
+        </div>
+        <div>
+          <label htmlFor="address" className="font-semibold">
+            Dokładny adres
+          </label>
+          <Suggest<Address>
+            id="address"
             name="address"
             required={!noAddress}
             disabled={noAddress}
             maxLength={200}
-            autoComplete="street-address"
-            className="field font-normal disabled:border-line disabled:bg-pale disabled:text-muted"
-            value={noAddress ? '' : address}
-            onChange={(e) => setAddress(e.target.value)}
+            className="field disabled:border-line disabled:bg-pale disabled:text-muted"
             placeholder={noAddress ? '' : 'ulica, numer domu i mieszkania'}
+            value={noAddress ? '' : address}
+            onChange={setAddress}
+            minLength={3}
+            delay={300}
+            search={(text, signal) => (town.trim() ? findAddresses(text, town, place, signal) : Promise.resolve([]))}
+            onPick={(a) => setAddress(a.street ? `${a.text} ` : a.text)}
+            render={(a) => a.text}
+            source="Adresy © OpenStreetMap"
           />
-        </label>
+        </div>
       </div>
       <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2.5">
         <input type="checkbox" name="noAddress" value="tak" className="h-5 w-5 shrink-0 accent-navy" checked={noAddress} onChange={(e) => setNoAddress(e.target.checked)} />
