@@ -9,6 +9,7 @@ const digits = company.phone.replace(/\D/g, '');
 export function RequestForm() {
   const [job, setJob] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [town, setTown] = useState('');
   const [place, setPlace] = useState<Place>();
   const [address, setAddress] = useState('');
@@ -17,6 +18,7 @@ export function RequestForm() {
   const [fileError, setFileError] = useState('');
   const [adding, setAdding] = useState(false);
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+  const [problem, setProblem] = useState('');
   const picker = useRef<HTMLInputElement>(null);
 
   const addFiles = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -51,8 +53,12 @@ export function RequestForm() {
     setState('sending');
     try {
       const response = await fetch('/api/zapytanie', { method: 'POST', body: data });
-      setState(response.ok ? 'sent' : 'failed');
+      if (response.ok) return setState('sent');
+      const answer = await response.json().catch(() => null);
+      setProblem(response.status === 429 ? 'Za dużo zapytań naraz. Spróbuj za kilka minut.' : (answer?.error ?? 'Nie udało się wysłać.'));
+      setState('failed');
     } catch {
+      setProblem('Nie udało się wysłać.');
       setState('failed');
     }
   };
@@ -192,21 +198,27 @@ export function RequestForm() {
         Nie mogę teraz podać dokładnego adresu
       </label>
 
-      <label className="mt-3 block font-semibold sm:max-w-[calc(50%-10px)]">
-        Twój telefon
-        <input
-          name="phone"
-          type="tel"
-          required
-          maxLength={40}
-          pattern="(\D*\d){9,}\D*"
-          title="Numer telefonu, co najmniej 9 cyfr"
-          autoComplete="tel"
-          className="field font-normal"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-        />
-      </label>
+      <div className="mt-3 grid gap-5 sm:grid-cols-2">
+        <label className="block font-semibold">
+          Twój telefon
+          <input
+            name="phone"
+            type="tel"
+            required
+            maxLength={40}
+            pattern="(\D*\d){9,}\D*"
+            title="Numer telefonu, co najmniej 9 cyfr"
+            autoComplete="tel"
+            className="field font-normal"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+        </label>
+        <label className="block font-semibold">
+          Twój e-mail <span className="font-normal text-muted">(nieobowiązkowo)</span>
+          <input name="email" type="email" maxLength={120} autoComplete="email" className="field font-normal" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+      </div>
 
       <div className="absolute -left-[9999px]" aria-hidden="true">
         <label>
@@ -222,7 +234,7 @@ export function RequestForm() {
       <div role="alert">
         {state === 'failed' && (
           <p className="mt-4 border border-[#A3261B] p-4">
-            Nie udało się wysłać. To, co wpisałeś, dalej tu jest, więc możesz spróbować jeszcze raz.
+            {problem} To, co wpisałeś, dalej tu jest, więc możesz spróbować jeszcze raz.
             {digits && (
               <>
                 {' '}

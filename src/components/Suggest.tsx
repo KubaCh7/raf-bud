@@ -17,6 +17,7 @@ export function Suggest<T>({ value, onChange, search, onPick, render, minLength 
   const id = useId();
   const [items, setItems] = useState<T[]>([]);
   const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(-1);
   const [typed, setTyped] = useState(false);
   const latest = useRef(search);
@@ -46,7 +47,8 @@ export function Suggest<T>({ value, onChange, search, onPick, render, minLength 
     };
   }, [value, typed, minLength, delay]);
 
-  const shown = open && items.length > 0;
+  // Podpowiedzi mogą przyjść, gdy ktoś jest już w innym polu. Wtedy nie mogą nic zasłaniać.
+  const shown = focused && open && items.length > 0;
 
   const pick = (item: T) => {
     setTyped(false);
@@ -84,8 +86,14 @@ export function Suggest<T>({ value, onChange, search, onPick, render, minLength 
           setTyped(true);
           onChange(e.target.value);
         }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
+        onFocus={() => {
+          setFocused(true);
+          setOpen(true);
+        }}
+        onBlur={() => {
+          setFocused(false);
+          setOpen(false);
+        }}
         onKeyDown={onKeyDown}
       />
       {shown && (
