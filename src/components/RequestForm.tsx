@@ -1,86 +1,211 @@
-import { useState } from 'react';
-import { company, jobs } from '../data';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { company } from '../data';
+import { ACCEPT, MAX_BYTES, MAX_FILES, shrink, size } from '../files';
 
 const digits = company.phone.replace(/\D/g, '');
 
-/** Formularz układa wiadomość i otwiera ją w SMS-ach albo w poczcie. Nic nie zapisuje na serwerze. */
 export function RequestForm() {
-  const [job, setJob] = useState(jobs[0]);
-  const [details, setDetails] = useState('');
+  const [job, setJob] = useState('');
+  const [phone, setPhone] = useState('');
   const [town, setTown] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [address, setAddress] = useState('');
+  const [noAddress, setNoAddress] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const [fileError, setFileError] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+  const picker = useRef<HTMLInputElement>(null);
 
-  const message = [
-    `Dzień dobry, chodzi o ${job.inText}.`,
-    details.trim(),
-    town.trim() && `Miejscowość: ${town.trim()}.`,
-    'Proszę o kontakt.',
-  ]
-    .filter(Boolean)
-    .join(' ');
-  const body = encodeURIComponent(message);
+  const addFiles = async (e: ChangeEvent<HTMLInputElement>) => {
+    const picked = [...(e.target.files ?? [])];
+    e.target.value = '';
+    if (!picked.length) return;
+    setAdding(true);
+    const allowed = picked.filter((f) => f.type.startsWith('image/') || f.type === 'application/pdf');
+    const next = [...files];
+    let error = allowed.length < picked.length ? 'Można dodać tylko zdjęcia i PDF.' : '';
+    for (const file of allowed) {
+      if (next.length >= MAX_FILES) {
+        error = `Można dodać najwyżej ${MAX_FILES} plików.`;
+        break;
+      }
+      const ready = await shrink(file);
+      if (next.reduce((sum, f) => sum + f.size, ready.size) > MAX_BYTES) {
+        error = `Plik ${file.name} już się nie mieści. Razem może być do 4 MB.`;
+        continue;
+      }
+      next.push(ready);
+    }
+    setFiles(next);
+    setFileError(error);
+    setAdding(false);
+  };
 
-  const copy = async () => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    files.forEach((f) => data.append('files', f, f.name));
+    setState('sending');
     try {
-      await navigator.clipboard.writeText(message);
-      setCopied(true);
+      const response = await fetch('/api/zapytanie', { method: 'POST', body: data });
+      setState(response.ok ? 'sent' : 'failed');
     } catch {
-      setCopied(false);
+      setState('failed');
     }
   };
 
-  return (
-    <form className="border border-[#CBD2DA] bg-white p-5 sm:p-9" onSubmit={(e) => e.preventDefault()} onChange={() => setCopied(false)}>
-      <fieldset>
-        <legend className="font-semibold">Co trzeba zamontować?</legend>
-        <div className="mt-1 grid grid-cols-1 gap-x-4 min-[420px]:grid-cols-2 sm:grid-cols-3">
-          {jobs.map((j) => (
-            <label key={j.label} className="flex min-h-11 cursor-pointer items-center gap-2.5">
-              <input type="radio" name="job" className="h-5 w-5 shrink-0 accent-navy" checked={job === j} onChange={() => setJob(j)} />
-              {j.label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+  if (state === 'sent') {
+    return (
+      <div className="border border-[#CBD2DA] bg-white p-5 sm:p-9" role="status">
+        <h3 className="text-xl font-semibold">Wysłane, dziękuję</h3>
+        <p className="mt-2">Odezwę się pod numer {phone}.</p>
+        <button
+          type="button"
+          className="link mt-4 min-h-11"
+          onClick={() => {
+            setJob('');
+            setFiles([]);
+            setState('idle');
+          }}
+        >
+          Wyślij kolejne zapytanie
+        </button>
+      </div>
+    );
+  }
 
-      <label className="mt-5 block font-semibold">
-        Opisz krótko
+  const sms = `sms:+48${digits}?&body=${encodeURIComponent(
+    `Dzień dobry. ${job.trim()} Adres: ${town.trim()}${noAddress ? '' : `, ${address.trim()}`}. Telefon: ${phone.trim()}.`,
+  )}`;
+
+  return (
+    <form className="relative border border-[#CBD2DA] bg-white p-5 sm:p-9" onSubmit={submit}>
+      <label className="block font-semibold">
+        Co trzeba zamontować?
         <textarea
+          name="job"
+          required
+          maxLength={3000}
+          rows={5}
           className="field font-normal"
-          rows={4}
-          value={details}
-          onChange={(e) => setDetails(e.target.value)}
-          placeholder="np. Pięć par drzwi w mieszkaniu na trzecim piętrze, stare do wyrzucenia."
+          value={job}
+          onChange={(e) => setJob(e.target.value)}
+          placeholder="np. Pięć par drzwi w mieszkaniu na trzecim piętrze, stare do wyrzucenia. Nowe mam wybrane, ale jeszcze nie kupione."
         />
       </label>
 
-      <label className="mt-5 block font-semibold sm:max-w-xs">
-        Miejscowość
-        <input className="field font-normal" value={town} onChange={(e) => setTown(e.target.value)} placeholder="np. Kobyłka" />
+      <div className="mt-5">
+        <p className="font-semibold" id="files-label">
+          Zdjęcia lub pliki
+        </p>
+        <p className="text-[15px] text-muted">Zdjęcie miejsca, projekt albo oferta ze sklepu. Do {MAX_FILES} plików, zdjęcia i PDF.</p>
+        <input ref={picker} type="file" multiple accept={ACCEPT} className="sr-only" tabIndex={-1} aria-labelledby="files-label" onChange={addFiles} />
+        <button type="button" className="btn mt-2.5 border border-navy text-navy hover:bg-pale" disabled={adding} onClick={() => picker.current?.click()}>
+          {adding ? 'Przygotowuję...' : files.length ? 'Dodaj kolejne' : 'Prześlij pliki'}
+        </button>
+        {files.length > 0 && (
+          <ul className="mt-3 divide-y divide-line border-y border-line">
+            {files.map((f, i) => (
+              <li key={`${f.name}-${i}`} className="flex items-center justify-between gap-4">
+                <span className="min-w-0 truncate">{f.name}</span>
+                <span className="flex shrink-0 items-center gap-4 text-[15px] text-muted">
+                  {size(f.size)}
+                  <button
+                    type="button"
+                    className="link min-h-11"
+                    aria-label={`Usuń plik ${f.name}`}
+                    onClick={() => {
+                      setFiles(files.filter((_, n) => n !== i));
+                      setFileError('');
+                    }}
+                  >
+                    Usuń
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p role="alert" className="text-[15px] font-medium text-[#A3261B] [&:not(:empty)]:mt-2">
+          {fileError}
+        </p>
+      </div>
+
+      <div className="mt-5 grid gap-5 sm:grid-cols-2">
+        <label className="block font-semibold">
+          Miejscowość
+          <input name="town" required maxLength={100} autoComplete="address-level2" className="field font-normal" value={town} onChange={(e) => setTown(e.target.value)} placeholder="np. Kobyłka" />
+        </label>
+        <label className="block font-semibold">
+          Dokładny adres
+          <input
+            name="address"
+            required={!noAddress}
+            disabled={noAddress}
+            maxLength={200}
+            autoComplete="street-address"
+            className="field font-normal disabled:border-line disabled:bg-pale disabled:text-muted"
+            value={noAddress ? '' : address}
+            onChange={(e) => setAddress(e.target.value)}
+            placeholder={noAddress ? '' : 'ulica, numer domu i mieszkania'}
+          />
+        </label>
+      </div>
+      <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2.5">
+        <input type="checkbox" name="noAddress" value="tak" className="h-5 w-5 shrink-0 accent-navy" checked={noAddress} onChange={(e) => setNoAddress(e.target.checked)} />
+        Nie mogę teraz podać dokładnego adresu
       </label>
 
-      <div className="mt-6 border-t border-line pt-5">
-        <p className="text-[15px] text-muted">Wiadomość, którą wyślesz:</p>
-        <p className="mt-1 break-words" aria-live="polite">
-          {message}
-        </p>
-        <div className="mt-5 flex flex-wrap items-center gap-3">
-          {digits && (
-            <a className="btn-navy" href={`sms:+48${digits}?&body=${body}`}>
-              Wyślij SMS
-            </a>
-          )}
-          {company.email && (
-            <a className="btn-navy" href={`mailto:${company.email}?subject=${encodeURIComponent(`Zapytanie: ${job.label}`)}&body=${body}`}>
-              Wyślij mailem
-            </a>
-          )}
-          <button type="button" className="btn border border-navy text-navy hover:bg-pale" onClick={copy}>
-            {copied ? 'Skopiowane' : 'Skopiuj treść'}
-          </button>
-        </div>
-        <p className="mt-4 text-[15px] text-muted">Zdjęcia dołącz już w samej wiadomości, mogą być prosto z telefonu.</p>
+      <label className="mt-3 block font-semibold sm:max-w-[calc(50%-10px)]">
+        Twój telefon
+        <input
+          name="phone"
+          type="tel"
+          required
+          maxLength={40}
+          pattern="(\D*\d){9,}\D*"
+          title="Numer telefonu, co najmniej 9 cyfr"
+          autoComplete="tel"
+          className="field font-normal"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+        />
+      </label>
+
+      <div className="absolute -left-[9999px]" aria-hidden="true">
+        <label>
+          Zostaw puste
+          <input name="www" tabIndex={-1} autoComplete="off" />
+        </label>
       </div>
+
+      <button type="submit" className="btn-navy mt-7 disabled:opacity-60" disabled={state === 'sending' || adding}>
+        {state === 'sending' ? 'Wysyłam...' : 'Wyślij zapytanie'}
+      </button>
+
+      <div role="alert">
+        {state === 'failed' && (
+          <p className="mt-4 border border-[#A3261B] p-4">
+            Nie udało się wysłać. To, co wpisałeś, dalej tu jest, więc możesz spróbować jeszcze raz.
+            {digits && (
+              <>
+                {' '}
+                Możesz też{' '}
+                <a className="link" href={sms}>
+                  wysłać to SMS-em
+                </a>{' '}
+                albo zadzwonić:{' '}
+                <a className="link whitespace-nowrap" href={`tel:+48${digits}`}>
+                  {company.phone}
+                </a>
+                .
+              </>
+            )}
+          </p>
+        )}
+      </div>
+
+      <p className="mt-4 text-[15px] text-muted">Dane i zdjęcia trafiają mailem do firmy Raf-Bud i służą tylko do odpowiedzi na to zapytanie.</p>
     </form>
   );
 }

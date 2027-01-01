@@ -6,11 +6,10 @@ import { company, faq, services } from './data';
 import { typo } from './typo';
 
 const tel = `tel:+48${company.phone.replace(/\D/g, '')}`;
-const canSend = Boolean(company.phone || company.email);
 
 const nav = [
   { href: '#co-robie', label: 'Co robię' },
-  ...(canSend ? [{ href: '#napisz', label: 'Napisz' }] : []),
+  { href: '#napisz', label: 'Napisz' },
   { href: '#pytania', label: 'Pytania' },
   { href: '#kontakt', label: 'Kontakt' },
 ];
@@ -58,15 +57,9 @@ export default function App() {
                   Zadzwoń: {company.phone}
                 </a>
               )}
-              {canSend ? (
-                <a href="#napisz" className={company.phone ? 'link py-2' : 'btn-amber'}>
-                  Napisz, co jest do zrobienia
-                </a>
-              ) : (
-                <a href={company.mapLink} target="_blank" rel="noreferrer" className="btn-amber">
-                  Jak dojechać
-                </a>
-              )}
+              <a href="#napisz" className={company.phone ? 'link py-2' : 'btn-amber'}>
+                Napisz, co jest do zrobienia
+              </a>
             </div>
           </div>
           <img src={hero} alt="Przykręcanie zawiasu do ramy okna" width={1200} height={860} className="w-full" />
@@ -87,21 +80,19 @@ export default function App() {
           </div>
         </section>
 
-        {canSend && (
-          <section id="napisz" className="scroll-mt-4 bg-pale py-12 sm:py-16">
-            <div className="wrap grid gap-8 lg:grid-cols-[1fr_720px] lg:gap-12">
-              <div>
-                <h2>Napisz, co jest do zrobienia</h2>
-                <p className="mt-4">{typo('Nie musisz znać fachowych nazw ani dokładnych wymiarów, zmierzę na miejscu.')}</p>
-                <p className="mt-4">{typo('Jeśli czegoś nie robię albo nie mam terminu, powiem to od razu, żebyś nie czekał.')}</p>
-              </div>
-              <RequestForm />
+        <section id="napisz" className="scroll-mt-4 bg-pale py-12 sm:py-16">
+          <div className="wrap grid gap-8 lg:grid-cols-[1fr_720px] lg:gap-12">
+            <div>
+              <h2>Napisz, co jest do zrobienia</h2>
+              <p className="mt-4">{typo('Nie musisz znać fachowych nazw ani dokładnych wymiarów, zmierzę na miejscu.')}</p>
+              <p className="mt-4">{typo('Jeśli czegoś nie robię albo nie mam terminu, powiem to od razu, żebyś nie czekał.')}</p>
             </div>
-          </section>
-        )}
+            <RequestForm />
+          </div>
+        </section>
 
         <section id="pytania" className="wrap scroll-mt-4">
-          <div className={`grid gap-8 py-12 sm:py-14 md:grid-cols-[1fr_340px] md:gap-14 ${canSend ? '' : 'border-t border-line'}`}>
+          <div className="grid gap-8 py-12 sm:py-14 md:grid-cols-[1fr_340px] md:gap-14">
             <div>
               <h2>O co ludzie najczęściej pytają</h2>
               <dl>

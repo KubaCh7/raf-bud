@@ -10,9 +10,9 @@ const street = 'Legionów 50';
 const city = '05-200 Wołomin';
 
 export const company = {
-  // Np. '500 600 700'. Pusty numer chowa przyciski "Zadzwoń" i wysyłanie SMS-em.
+  // Pusty numer chowa przyciski "Zadzwoń".
   phone: '530 595 107',
-  // Pusty adres chowa wysyłanie mailem.
+  // Adres pokazany w kontakcie. Dokąd idą zapytania z formularza, ustawia się w Vercelu (MAIL_TO).
   email: 'chcinskikuba2137@gmail.com',
   street,
   city,
@@ -60,16 +60,6 @@ export const services = [
     photo: kuchnie,
     alt: 'Kuchnia w trakcie montażu',
   },
-];
-
-/** Opcje w formularzu i ich forma w zdaniu "chodzi o...". */
-export const jobs = [
-  { label: 'Drzwi wewnętrzne', inText: 'drzwi wewnętrzne' },
-  { label: 'Drzwi wejściowe', inText: 'drzwi wejściowe' },
-  { label: 'Okna', inText: 'okna' },
-  { label: 'Schody', inText: 'schody' },
-  { label: 'Szafa we wnęce', inText: 'szafę we wnęce' },
-  { label: 'Kuchnia', inText: 'kuchnię' },
 ];
 
 export const faq = [
